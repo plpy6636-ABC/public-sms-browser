@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>公开短信浏览 · 多平台实时同步</title>
+<style>
+  :root{
+    --bg:#f3f3f3; --panel:#ffffff; --panel-2:#fafafa; --panel-hover:#f5f5f5;
+    --border:#e4e4e4; --border-strong:#d1d1d1;
+    --text:#1b1b1b; --sub:#6b6b6b; --sub-2:#8a8a8a;
+    --accent:AccentColor; --accent-fallback:#0067c0; --accent-text:AccentColorText;
+    --accent-soft:rgba(0,103,192,.09);
+    --ok:#0f7b0f; --ok-soft:#e8f5e8;
+    --warn:#9a6b00; --warn-soft:#fff4d6;
+    --busy:#c42b1c; --busy-soft:#fdeae7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#202020; --panel:#2b2b2b; --panel-2:#323232; --panel-hover:#363636;
+      --border:#3d3d3d; --border-strong:#4d4d4d;
+      --text:#ffffff; --sub:#b8b8b8; --sub-2:#8f8f8f;
+      --accent:#4cc2ff; --accent-text:#002233; --accent-soft:rgba(76,194,255,.13);
+      --ok:#6ccb5f; --ok-soft:#1f3a1f;
+      --warn:#e3b84d; --warn-soft:#3d3217;
+      --busy:#ff8a7a; --busy-soft:#4a2420;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+    font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  button,input,select{font:inherit;color:inherit}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .mono{font-family:"Cascadia Mono","Consolas",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+  .app{display:flex;flex-direction:column;height:100vh;min-height:0}
+  .topbar{display:flex;align-items:center;gap:14px;padding:10px 16px;
+    background:var(--panel);border-bottom:1px solid var(--border);flex:0 0 auto;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}
+  .brand-mark{width:24px;height:24px;border-radius:6px;background:var(--accent);color:var(--accent-text);
+    display:grid;place-items:center;flex:0 0 auto}
+  .brand-mark svg{width:14px;height:14px}
+  .topbar .src{color:var(--sub);font-size:12px}
+  .topbar .spacer{flex:1}
+  .channel{font-size:11.5px;color:var(--sub);display:flex;align-items:center;gap:6px;
+    border:1px solid var(--border);padding:3px 9px;border-radius:999px;background:var(--panel-2)}
+  .sync{display:flex;align-items:center;gap:7px;color:var(--sub);font-size:12px;white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--sub-2);flex:0 0 auto}
+  .dot.live{background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+  .dot.work{background:var(--warn);box-shadow:0 0 0 3px var(--warn-soft)}
+  .dot.err{background:var(--busy);box-shadow:0 0 0 3px var(--busy-soft)}
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong);
+    background:var(--panel);padding:6px 12px;border-radius:6px;cursor:pointer;white-space:nowrap;
+    transition:background .12s}
+  .btn:hover{background:var(--panel-hover)}
+  .btn.primary{background:var(--accent);border-color:transparent;color:var(--accent-text);font-weight:600}
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.sm{padding:4px 9px;font-size:12px;border-radius:5px}
+  .btn svg{width:13px;height:13px}
+
+  .warnbar{display:flex;gap:11px;align-items:flex-start;margin:10px 12px 0;padding:11px 14px;
+    background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);
+    border-radius:8px;flex:0 0 auto}
+  .warnbar svg{width:17px;height:17px;color:var(--warn);flex:0 0 auto;margin-top:1px}
+  .warnbar .wt{font-weight:600;margin-bottom:2px}
+  .warnbar .wd{font-size:12.5px;opacity:.9}
+  .warnbar .wd b{color:var(--busy)}
+  .warnbar .x{margin-left:auto;background:none;border:0;color:var(--sub);cursor:pointer;padding:2px;border-radius:4px}
+  .warnbar .x:hover{background:color-mix(in srgb,var(--warn) 18%,transparent)}
+
+  .cols{flex:1;min-height:0;display:grid;grid-template-columns:248px 340px minmax(0,1fr);
+    gap:10px;padding:10px 12px 12px}
+  .col{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+    display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .col-head{padding:11px 13px 9px;border-bottom:1px solid var(--border);flex:0 0 auto}
+  .step{font-size:11px;color:var(--sub-2);letter-spacing:.04em;margin-bottom:2px}
+  .col-title{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:8px}
+  .col-title .count{color:var(--sub);font-weight:400;font-size:12px}
+  .col-tools{display:flex;gap:7px;margin-top:9px}
+  .search{flex:1;display:flex;align-items:center;gap:7px;background:var(--panel-2);
+    border:1px solid var(--border);border-radius:6px;padding:5px 9px}
+  .search:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .search svg{width:13px;height:13px;color:var(--sub-2)}
+  .search input{border:0;outline:0;background:none;width:100%;font-size:12.5px}
+  .src-select{width:100%;margin-top:9px;padding:6px 9px;border-radius:6px;
+    border:1px solid var(--border);background:var(--panel-2);font-size:12.5px;cursor:pointer;outline:none}
+  .src-select:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .col-body{overflow-y:auto;min-height:0;flex:1}
+  .col-foot{padding:8px 13px;border-top:1px solid var(--border);color:var(--sub-2);font-size:11.5px;flex:0 0 auto}
+
+  .country{width:100%;display:flex;align-items:center;gap:10px;padding:8px 13px;border:0;
+    background:none;cursor:pointer;text-align:left;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent)}
+  .country:hover{background:var(--panel-hover)}
+  .country.active{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
+  .cc{width:30px;height:22px;border-radius:4px;flex:0 0 auto;background:var(--panel-2);
+    border:1px solid var(--border);display:grid;place-items:center;font-size:10px;font-weight:700;color:var(--sub)}
+  .country.active .cc{border-color:var(--accent);color:var(--accent)}
+  .cn{flex:1;min-width:0}
+  .cn .zh{font-size:12.5px}
+  .cn .en{font-size:11px;color:var(--sub-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .country .arrow{color:var(--sub-2);opacity:0}
+  .country.active .arrow,.country:hover .arrow{opacity:1}
+
+  .ai-row{display:flex;align-items:center;gap:8px;margin-top:9px}
+  .ai-row .hint{font-size:11px;color:var(--sub-2);flex:1;min-width:0}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--sub)}
+  .legend span{display:inline-flex;align-items:center;gap:4px}
+  .ld{width:7px;height:7px;border-radius:50%}
+  .ld.idle{background:var(--ok)} .ld.normal{background:var(--warn)} .ld.busy{background:var(--busy)}
+
+  .num-card{padding:10px 13px;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);cursor:pointer}
+  .num-card:hover{background:var(--panel-hover)}
+  .num-card.active{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
+  .num-line1{display:flex;align-items:center;gap:8px}
+  .num{font-size:14px;font-weight:600;letter-spacing:.02em}
+  .badge{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:999px;
+    display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border:1px solid transparent}
+  .badge .ld{width:6px;height:6px}
+  .badge.idle{background:var(--ok-soft);color:var(--ok)}
+  .badge.normal{background:var(--warn-soft);color:var(--warn)}
+  .badge.busy{background:var(--busy-soft);color:var(--busy)}
+  .badge.unknown{background:var(--panel-2);color:var(--sub-2);border-color:var(--border)}
+  .num-meta{display:flex;gap:10px;margin-top:5px;color:var(--sub-2);font-size:11.5px}
+  .num-actions{display:flex;gap:6px;margin-top:8px}
+  .num-actions .btn{padding:3px 9px;font-size:11.5px}
+
+  .sms-head{padding:12px 15px;border-bottom:1px solid var(--border);flex:0 0 auto}
+  .sms-title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .sms-title-row .num{font-size:16px}
+  .sms-sub{display:flex;gap:12px;align-items:center;margin-top:6px;color:var(--sub);font-size:12px;flex-wrap:wrap}
+  .sms-list{padding:12px 15px;display:flex;flex-direction:column;gap:9px}
+  .sms-card{border:1px solid var(--border);border-radius:8px;padding:10px 12px;
+    background:var(--panel-2);animation:slideIn .25s ease}
+  @keyframes slideIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .sms-top{display:flex;align-items:center;gap:9px}
+  .avatar{width:28px;height:28px;border-radius:7px;flex:0 0 auto;background:var(--accent-soft);
+    color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:12.5px}
+  .from{font-weight:600;font-size:13px}
+  .time{margin-left:auto;color:var(--sub-2);font-size:11.5px;white-space:nowrap}
+  .code-row{display:flex;align-items:center;gap:10px;margin-top:9px;flex-wrap:wrap}
+  .code{font-size:19px;font-weight:700;letter-spacing:.14em;background:var(--accent-soft);color:var(--accent);
+    border:1px dashed color-mix(in srgb,var(--accent) 45%,transparent);padding:4px 12px;border-radius:6px;
+    cursor:pointer;user-select:all}
+  .code-label{font-size:11px;color:var(--sub-2)}
+  .sms-body{margin-top:8px;color:var(--sub);font-size:12px;word-break:break-word}
+  .sms-card.pending .code-skeleton{margin-top:10px;height:24px;width:150px;border-radius:6px;
+    background:linear-gradient(90deg,var(--border) 25%,var(--panel-hover) 50%,var(--border) 75%);
+    background-size:200% 100%;animation:shimmer 1.1s infinite}
+  .queue-tip{display:flex;align-items:center;gap:7px;margin-top:9px;color:var(--warn);font-size:11.5px}
+  .spinner{width:11px;height:11px;border:2px solid color-mix(in srgb,var(--warn) 30%,transparent);
+    border-top-color:var(--warn);border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .new-flag{font-size:10.5px;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);
+    padding:1px 6px;border-radius:999px}
+
+  .empty{height:100%;min-height:220px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:10px;text-align:center;color:var(--sub-2);padding:24px}
+  .empty svg{width:38px;height:38px;opacity:.55}
+  .empty .et{font-size:13px;color:var(--sub)}
+  .empty .ed{font-size:12px;max-width:320px}
+  .loading{padding:22px;text-align:center;color:var(--sub);font-size:12.5px}
+  .loading .big-spin{width:18px;height:18px;margin:0 auto 9px;border:2.5px solid var(--border);
+    border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+  .err-box{margin:12px;padding:12px;border:1px solid color-mix(in srgb,var(--busy) 35%,transparent);
+    background:var(--busy-soft);border-radius:8px;font-size:12.5px}
+  .err-box .btns{margin-top:9px;display:flex;gap:7px;flex-wrap:wrap}
+  .block-box{margin:14px;padding:16px;border:1px solid var(--border);background:var(--panel-2);
+    border-radius:8px;text-align:center}
+  .block-box .btns{margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:8px;border:3px solid transparent;background-clip:content-box}
+  @media (max-width:980px){
+    .app{height:auto;min-height:100vh}
+    .cols{grid-template-columns:1fr;overflow:visible}
+    .col{max-height:72vh}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </span>
+      公开短信浏览
+    </div>
+    <span class="src">receive-sms · SMS8 · SMS-OL · Spin 聚合</span>
+    <div class="spacer"></div>
+    <span class="channel" id="channel" title="数据获取通道">检测通道中…</span>
+    <div class="sync"><span id="syncDot" class="dot"></span><span id="syncText">准备中</span></div>
+    <button class="btn sm" id="refreshAll">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      刷新
+    </button>
+  </header>
+
+  <div class="warnbar" id="warnbar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <div>
+      <div class="wt">这些号码和短信全部公开，不要用来注册任何账号</div>
+      <div class="wd">
+        每个号码、每条短信全世界任何人都能看到。<b>请不要注册或登录任何平台</b>，不要填写自己的手机号、邮箱、密码或私人验证码。
+        本页面只做公开信息浏览与学习，短信内容归对应公开平台所有。
+      </div>
+    </div>
+    <button class="x" id="warnClose" aria-label="关闭提醒">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <main class="cols">
+    <section class="col">
+      <div class="col-head">
+        <div class="step">第 1 步</div>
+        <div class="col-title">选择国家/地区 <span class="count" id="countryCount"></span></div>
+        <div class="col-tools">
+          <label class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="countrySearch" type="search" placeholder="搜索国家，如 美国 / usa / US">
+          </label>
+        </div>
+      </div>
+      <div class="col-body" id="countryList"></div>
+      <div class="col-foot" id="countryFoot">号码每隔几周或每月轮换，列表实时同步官网。</div>
+    </section>
+
+    <section class="col">
+      <div class="col-head">
+        <div class="step">第 2 步</div>
+        <div class="col-title" id="numberTitle">选择号码 <span class="count" id="numberCount"></span></div>
+        <div class="ai-row">
+          <button class="btn primary sm" id="aiPick" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+            AI 自动选号
+          </button>
+          <span class="hint" id="aiHint">优先选近期短信少的号</span>
+        </div>
+        <div class="legend">
+          <span><i class="ld idle"></i>空闲</span>
+          <span><i class="ld normal"></i>一般</span>
+          <span><i class="ld busy"></i>繁忙</span>
+          <span style="color:var(--sub-2)">按近 10 分钟短信量估算</span>
+        </div>
+      </div>
+      <div class="col-body" id="numberList">
+        <div class="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 2"/></svg>
+          <div class="et">先在左边选择一个国家/地区</div>
+        </div>
+      </div>
+      <div class="col-foot" id="numberFoot">未选择国家</div>
+    </section>
+
+    <section class="col">
+      <div class="sms-head" id="smsHead" style="display:none">
+        <div class="sms-title-row">
+          <span class="num mono" id="smsNumber"></span>
+          <span class="badge unknown" id="smsCrowd"><i class="ld"></i><span>检测中</span></span>
+          <span class="new-flag" id="smsNewFlag" style="display:none">新短信排队中</span>
+        </div>
+        <div class="sms-sub">
+          <span id="smsStat">—</span>
+          <span>每 15 秒自动刷新</span>
+          <a id="smsOfficial" href="#" target="_blank" rel="noopener">官网页面 ↗</a>
+          <button class="btn sm" id="smsRefresh" style="margin-left:auto">立即刷新</button>
+        </div>
+      </div>
+      <div class="col-body" id="smsList">
+        <div class="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <div class="et">选择号码后在这里看公开短信</div>
+          <div class="ed">新短信先显示品牌，稍等片刻展开验证码。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ============ 名称映射 ============ */
+  const SLUG_ZH = {
+    usa:'美国', uk:'英国', canada:'加拿大', china:'中国', 'hong-kong':'中国香港',
+    taiwan:'中国台湾', india:'印度', japan:'日本', 'south-korea':'韩国', singapore:'新加坡',
+    malaysia:'马来西亚', indonesia:'印度尼西亚', philippines:'菲律宾', thailand:'泰国',
+    vietnam:'越南', australia:'澳大利亚', 'new-zealand':'新西兰', germany:'德国',
+    france:'法国', italy:'意大利', spain:'西班牙', netherlands:'荷兰', belgium:'比利时',
+    sweden:'瑞典', switzerland:'瑞士', finland:'芬兰', poland:'波兰', denmark:'丹麦',
+    norway:'挪威', ireland:'爱尔兰', portugal:'葡萄牙', greece:'希腊', austria:'奥地利',
+    'czech-republic':'捷克', romania:'罗马尼亚', russia:'俄罗斯', ukraine:'乌克兰',
+    turkey:'土耳其', uae:'阿联酋', 'saudi-arabia':'沙特阿拉伯', israel:'以色列',
+    brazil:'巴西', mexico:'墨西哥', argentina:'阿根廷', 'south-africa':'南非',
+    egypt:'埃及', nigeria:'尼日利亚', kenya:'肯尼亚', serbia:'塞尔维亚',
+    sudan:'苏丹', uganda:'乌干达', cambodia:'柬埔寨', myanmar:'缅甸', laos:'老挝'
+  };
+  const SLUG_CC = {
+    usa:'US', uk:'GB', canada:'CA', china:'CN', 'hong-kong':'HK', taiwan:'TW', india:'IN',
+    japan:'JP', 'south-korea':'KR', singapore:'SG', malaysia:'MY', indonesia:'ID',
+    philippines:'PH', thailand:'TH', vietnam:'VN', australia:'AU', 'new-zealand':'NZ',
+    germany:'DE', france:'FR', italy:'IT', spain:'ES', netherlands:'NL', belgium:'BE',
+    sweden:'SE', switzerland:'CH', finland:'FI', poland:'PL', denmark:'DK', norway:'NO',
+    ireland:'IE', portugal:'PT', greece:'GR', austria:'AT', 'czech-republic':'CZ',
+    romania:'RO', russia:'RU', ukraine:'UA', turkey:'TR', uae:'AE', 'saudi-arabia':'SA',
+    israel:'IL', brazil:'BR', mexico:'MX', argentina:'AR', 'south-africa':'ZA',
+    egypt:'EG', nigeria:'NG', kenya:'KE', serbia:'RS', sudan:'SD', uganda:'UG',
+    cambodia:'KH', myanmar:'MM', laos:'LA'
+  };
+  const CC_ZH = {
+    US:'美国', GB:'英国', CA:'加拿大', CN:'中国', HK:'中国香港', TW:'中国台湾', MO:'中国澳门',
+    JP:'日本', KR:'韩国', SG:'新加坡', MY:'马来西亚', ID:'印度尼西亚', PH:'菲律宾', TH:'泰国',
+    VN:'越南', KH:'柬埔寨', MM:'缅甸', LA:'老挝', IN:'印度', AU:'澳大利亚', NZ:'新西兰',
+    DE:'德国', FR:'法国', IT:'意大利', ES:'西班牙', NL:'荷兰', BE:'比利时', SE:'瑞典',
+    CH:'瑞士', FI:'芬兰', PL:'波兰', DK:'丹麦', NO:'挪威', IE:'爱尔兰', PT:'葡萄牙',
+    GR:'希腊', AT:'奥地利', CZ:'捷克', RO:'罗马尼亚', RU:'俄罗斯', UA:'乌克兰', TR:'土耳其',
+    AE:'阿联酋', SA:'沙特阿拉伯', IL:'以色列', BR:'巴西', MX:'墨西哥', AR:'阿根廷',
+    ZA:'南非', EG:'埃及', NG:'尼日利亚', KE:'肯尼亚', RS:'塞尔维亚', SD:'苏丹', UG:'乌干达',
+    AD:'安道尔', AL:'阿尔巴尼亚', AM:'亚美尼亚', AO:'安哥拉', AG:'安提瓜和巴布达', AR:'阿根廷',
+    AS:'美属萨摩亚', AT:'奥地利', AW:'阿鲁巴', AZ:'阿塞拜疆', BA:'波黑', BB:'巴巴多斯',
+    BD:'孟加拉国', BF:'布基纳法索', BG:'保加利亚', BH:'巴林', BI:'布隆迪', BJ:'贝宁',
+    BM:'百慕大', BN:'文莱', BO:'玻利维亚', BS:'巴哈马', BW:'博茨瓦纳', BY:'白俄罗斯',
+    BZ:'伯利兹', CD:'刚果(金)', CF:'中非', CG:'刚果(布)', CI:'科特迪瓦', CL:'智利',
+    CM:'喀麦隆', CO:'哥伦比亚', CR:'哥斯达黎加', CU:'古巴', CV:'佛得角', CY:'塞浦路斯',
+    DJ:'吉布提', DM:'多米尼克', DO:'多米尼加', DZ:'阿尔及利亚', EC:'厄瓜多尔', EE:'爱沙尼亚',
+    ET:'埃塞俄比亚', FJ:'斐济', FM:'密克罗尼西亚', GA:'加蓬', GD:'格林纳达', GE:'格鲁吉亚',
+    GH:'加纳', GM:'冈比亚', GN:'几内亚', GQ:'赤道几内亚', GT:'危地马拉', GW:'几内亚比绍',
+    GY:'圭亚那', HN:'洪都拉斯', HR:'克罗地亚', HT:'海地', HU:'匈牙利', IR:'伊朗', IQ:'伊拉克',
+    IS:'冰岛', JM:'牙买加', JO:'约旦', KG:'吉尔吉斯斯坦', KM:'科摩罗', KN:'圣基茨和尼维斯',
+    KP:'朝鲜', KW:'科威特', KZ:'哈萨克斯坦', LB:'黎巴嫩', LC:'圣卢西亚', LK:'斯里兰卡',
+    LR:'利比里亚', LS:'莱索托', LT:'立陶宛', LU:'卢森堡', LV:'拉脱维亚', LY:'利比亚',
+    MA:'摩洛哥', MD:'摩尔多瓦', ME:'黑山', MG:'马达加斯加', MK:'北马其顿', ML:'马里',
+    MN:'蒙古', MR:'毛里塔尼亚', MT:'马耳他', MU:'毛里求斯', MV:'马尔代夫', MW:'马拉维',
+    MZ:'莫桑比克', NA:'纳米比亚', NE:'尼日尔', NI:'尼加拉瓜', NP:'尼泊尔', OM:'阿曼',
+    PA:'巴拿马', PE:'秘鲁', PG:'巴布亚新几内亚', PK:'巴基斯坦', PR:'波多黎各', PY:'巴拉圭',
+    QA:'卡塔尔', SK:'斯洛伐克', SI:'斯洛文尼亚', SN:'塞内加尔', SO:'索马里', SR:'苏里南',
+    SV:'萨尔瓦多', SY:'叙利亚', SZ:'斯威士兰', TD:'乍得', TG:'多哥', TJ:'塔吉克斯坦',
+    TL:'东帝汶', TM:'土库曼斯坦', TN:'突尼斯', UY:'乌拉圭', UZ:'乌兹别克斯坦', VE:'委内瑞拉',
+    VC:'圣文森特和格林纳丁斯', YE:'也门', ZM:'赞比亚', ZW:'津巴布韦'
+  };
+
+  /* ============ 数据源适配器 ============ */
+  const SOURCES = {
+    rs: {
+      label:'receive-sms.io', home:'https://receive-sms.io/',
+      countriesUrl(){ return 'https://receive-sms.io/'; },
+      countryUrl(c,p){ return p>1 ? c.url+'page/'+p+'/' : c.url; },
+      parseCountries(doc){
+        const map=new Map();
+        doc.querySelectorAll('a[href*="/temporary-numbers/"]').forEach(a=>{
+          const href=a.getAttribute('href')||'';
+          const m=href.match(/\/temporary-numbers\/([a-z0-9-]+)\/?/i);
+          if(!m) return;
+          const slug=m[1].toLowerCase();
+          let name=(a.querySelector('span')?.textContent||a.textContent||'').trim();
+          const alt=a.querySelector('img')?.getAttribute('alt');
+          if((!name||/^https?:/.test(name))&&alt) name=alt.trim();
+          if(!map.has(slug)) map.set(slug,{
+            id:slug, cc:SLUG_CC[slug]||slug.split('-').map(w=>w[0]).join('').slice(0,2).toUpperCase(),
+            zh:SLUG_ZH[slug]||'', en:name&&!/^https?:/.test(name)?name:'',
+            url:'https://receive-sms.io/temporary-numbers/'+slug+'/'
+          });
+        });
+        return [...map.values()];
+      },
+      parseNumbers(doc,c){
+        const out=[]; const seen=new Set();
+        doc.querySelectorAll('a[href*="/temporary-numbers/"]').forEach(a=>{
+          const href=a.getAttribute('href')||'';
+          const m=href.match(/\/temporary-numbers\/([a-z0-9-]+)\/(\d{6,})\/?/i);
+          if(!m||m[1].toLowerCase()!==String(c.id).toLowerCase()||seen.has(m[2])) return;
+          seen.add(m[2]);
+          let meta='';
+          const box=a.closest('li,article,.number-item,.number-card,.item,div');
+          if(box){
+            const t=box.textContent.replace(/\s+/g,' ');
+            const tm=t.match(/(\d+\s*(?:minute|min|hour|hr|day|week|month)s?\s*ago|\d+\s*(?:分钟|小时|天|周|个月)前)/i);
+            if(tm) meta=tm[1];
+          }
+          out.push({digits:m[2],url:'https://receive-sms.io/temporary-numbers/'+c.id+'/'+m[2]+'/',meta});
+        });
+        let maxPage=1;
+        doc.querySelectorAll('a[href*="/page/"]').forEach(a=>{
+          const m=(a.getAttribute('href')||'').match(/\/page\/(\d+)/);
+          if(m) maxPage=Math.max(maxPage,+m[1]);
+        });
+        return {numbers:out,maxPage};
+      },
+      parseMessages(doc){
+        const list=[];
+        doc.querySelectorAll('.sms-item').forEach(el=>{
+          const time=Number(el.getAttribute('data-time'))||0;
+          const from=(el.querySelector('[data-title="From"],.left')?.textContent||'').replace(/\s+/g,' ').trim();
+          const body=(el.querySelector('[data-title="Message"],.center')?.textContent||'').replace(/\s+/g,' ').trim();
+          if(!body&&!from) return;
+          list.push({key:time+'|'+body.slice(0,48),time,from:brandOf(from,body),body,code:extractCode(body)});
+        });
+        list.sort((a,b)=>b.time-a.time);
+        return list;
+      }
+    },
+
+    s8: {
+      label:'SMS8.org', home:'https://sms8.org/zh/',
+      countries:['US','GB','CA','HK','AU','ID','SG','MY','JP','KR','TW','TH','VN','PH','IN','DE','FR','RU','BR'],
+      countriesUrl(){ return null; },
+      countryUrl(c){ return c.url; },
+      staticCountries(){
+        return this.countries.map(cc=>({id:cc,cc,zh:CC_ZH[cc]||cc,en:'',
+          url:'https://sms8.org/zh/country/'+cc}));
+      },
+      parseCountries(){ return this.staticCountries(); },
+      parseNumbers(doc){
+        const out=[]; const seen=new Set();
+        // 只取号码卡片；排除“全球最新短信”面板 #latest-list / .msg-list 里的他国号码链接
+        let anchors=[...doc.querySelectorAll('.ncard a[href*="/number/"], .number-card a[href*="/number/"]')];
+        if(!anchors.length){
+          anchors=[...doc.querySelectorAll('a[href*="/number/"]')]
+            .filter(a=>!a.closest('#latest-list,.msg-list,.msg'));
+        }
+        anchors.forEach(a=>{
+          if(a.closest('#latest-list,.msg-list,.msg')) return;
+          const href=a.getAttribute('href')||'';
+          const m=href.match(/\/number\/(\d{6,})/);
+          if(!m||seen.has(m[1])) return;
+          seen.add(m[1]);
+          out.push({digits:m[1],url:'https://sms8.org/zh/number/'+m[1],meta:''});
+        });
+        return {numbers:out,maxPage:1};
+      },
+      parseMessages(doc){
+        const list=[];
+        doc.querySelectorAll('.msg-list .msg, .msg').forEach(el=>{
+          let time=Number(el.querySelector('.msg-time[data-ts]')?.getAttribute('data-ts'))||0;
+          if(time>1e12) time=Math.floor(time/1000);
+          const from=(el.querySelector('.msg-sender')?.textContent||'').replace(/\s+/g,' ').trim();
+          const body=(el.querySelector('.msg-body')?.textContent||'').replace(/\s+/g,' ').trim();
+          const direct=(el.querySelector('.msg-code b')?.textContent||'').replace(/\D/g,'');
+          if(!body&&!from) return;
+          list.push({key:time+'|'+body.slice(0,48),time,
+            from:brandOf(from,body),body,code:(direct&&direct.length>=4?direct:extractCode(body))});
+        });
+        list.sort((a,b)=>b.time-a.time);
+        return list;
+      }
+    },
+
+    ol: {
+      label:'SMS-OL.com', home:'https://www.sms-ol.com/zh-CN/countries/',
+      countriesUrl(){ return 'https://www.sms-ol.com/zh-CN/countries/'; },
+      countryUrl(c){ return c.url; },
+      parseCountries(doc){
+        const map=new Map();
+        doc.querySelectorAll('a[href*="/country/"]').forEach(a=>{
+          const href=a.getAttribute('href')||'';
+          const m=href.match(/\/country\/([A-Z]{2})/);
+          if(!m) return;
+          const cc=m[1];
+          if(map.has(cc)) return;
+          // 不依赖列表容器文本猜国名：容器常包含整列国家，正则会永远抓到第一个名字
+          map.set(cc,{id:cc,cc,zh:CC_ZH[cc]||'',en:'',
+            url:'https://www.sms-ol.com/zh-CN/country/'+cc+'/'});
+        });
+        return [...map.values()];
+      },
+      parseNumbers(doc,c){
+        const out=[]; const seen=new Set();
+        doc.querySelectorAll('a[href*="/phone/"]').forEach(a=>{
+          const href=a.getAttribute('href')||'';
+          const m=href.match(/\/phone\/([A-Z]{2})\/[^/]*?(\d{6,})\/?/);
+          if(!m||m[1]!==String(c.id).toUpperCase()||seen.has(href)) return;
+          seen.add(href);
+          out.push({digits:m[2],url:'https://www.sms-ol.com'+(href.startsWith('/')?href:'/'+href),meta:''});
+        });
+        return {numbers:out,maxPage:1};
+      },
+      parseMessages(doc){
+        const list=[];
+        doc.querySelectorAll('table tbody tr').forEach(tr=>{
+          const tds=tr.querySelectorAll('td');
+          if(tds.length<3) return;
+          const brand=tds[0].textContent.replace(/\s+/g,' ').trim();
+          const code=(tds[1].textContent||'').replace(/\s+/g,' ').trim();
+          const timeText=tds[2].textContent.replace(/\s+/g,' ').trim();
+          if(!brand&&!code) return;
+          const time=parseRelZh(timeText);
+          list.push({key:time+'|'+brand+'|'+code,time,
+            from:brandOf(brand,''),body:'',code:(code.match(/\d{4,8}/)||[''])[0]});
+        });
+        list.sort((a,b)=>b.time-a.time);
+        return list;
+      }
+    },
+
+    spin: {
+      label:'SMSPinVerify.com', home:'https://www.smspinverify.com/free-number',
+      countriesUrl(){ return 'https://www.smspinverify.com/free-number'; },
+      countryUrl(c){ return c.url; },
+      parseCountries(doc){
+        const map=new Map();
+        doc.querySelectorAll('a[href^="/free-number/"]').forEach(a=>{
+          const href=(a.getAttribute('href')||'').split('?')[0];
+          const m=href.match(/^\/free-number\/([a-z0-9-]+)\/?$/i);
+          if(!m) return;
+          const slug=m[1].toLowerCase();
+          if(['page','feed','api','ajax'].includes(slug)) return;
+          if(map.has(slug)) return;
+          const en=(a.textContent||'').replace(/\s+/g,' ').trim();
+          map.set(slug,{id:slug,cc:SLUG_CC[slug]||slug.split('-').map(w=>w[0]).join('').slice(0,2).toUpperCase(),
+            zh:SLUG_ZH[slug]||'',en:/^[A-Za-z .'-]+$/.test(en)?en:'',
+            url:'https://www.smspinverify.com/free-number/'+slug});
+        });
+        return [...map.values()];
+      },
+      parseNumbers(doc){
+        const out=[]; const seen=new Set();
+        doc.querySelectorAll('a.fd-num-row[href*="number="], a[href*="number="].fd-num-row').forEach(a=>{
+          const href=a.getAttribute('href')||'';
+          const dm=(a.getAttribute('data-num')||'').match(/\d{6,}/);
+          const m=dm||href.match(/[?&]number=(\d{6,})/);
+          if(!m||seen.has(m[0])) return;
+          const digits=m[0];
+          if(seen.has(digits)) return;
+          seen.add(digits);
+          const url=href.startsWith('http')?href:('https://www.smspinverify.com'+(href.startsWith('/')?href:'/'+href));
+          out.push({digits,url,meta:''});
+        });
+        return {numbers:out,maxPage:1};
+      },
+      parseMessages(doc){
+        const list=[];
+        doc.querySelectorAll('.fn-msg-card').forEach(el=>{
+          const body=(el.querySelector('.fn-msg-body')?.textContent||'').replace(/\s+/g,' ').trim();
+          let from=(el.querySelector('.fn-msg-from')?.textContent||'').replace(/\s+/g,' ').trim();
+          from=from.replace(/^from\s*:\s*/i,'');
+          const date=(el.querySelector('.fn-time-date')?.textContent||'').trim();
+          const clock=(el.querySelector('.fn-time-clock')?.textContent||'').trim();
+          const time=parseEnDate(date,clock);
+          if(!body&&!from) return;
+          list.push({key:time+'|'+body.slice(0,48),time,from:brandOf(from,body),body,code:extractCode(body)});
+        });
+        list.sort((a,b)=>b.time-a.time);
+        return list;
+      }
+    }
+  };
+
+  function parseRelZh(txt){
+    if(!txt) return 0;
+    const m=txt.match(/([\d.]+)\s*(秒|分钟|分|小时|天|周|个月|月)/);
+    if(!m) return 0;
+    const n=parseFloat(m[1]); const u=m[2];
+    let mult=60;
+    if(u.indexOf('秒')===0) mult=1;
+    else if(u.indexOf('分')===0) mult=60;
+    else if(u.indexOf('小时')===0) mult=3600;
+    else if(u.indexOf('天')===0) mult=86400;
+    else if(u.indexOf('周')===0) mult=604800;
+    else mult=2592000;
+    return Math.floor(Date.now()/1000 - n*mult);
+  }
+  function parseEnDate(date,clock){
+    if(!date) return 0;
+    const months={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+    const dm=date.match(/(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4})/);
+    if(!dm) return 0;
+    let hh=0,mm=0;
+    const tm=(clock||'').match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+    if(tm){ hh=+tm[1]; mm=+tm[2]; if(tm[3]){ const ap=tm[3].toLowerCase(); if(ap==='pm'&&hh<12)hh+=12; if(ap==='am'&&hh===12)hh=0; } }
+    return Math.floor(Date.UTC(+dm[3],months[dm[2].toLowerCase().slice(0,3)]||0,+dm[1],hh,mm)/1000);
+  }
+
+  /* ============ 通用工具 ============ */
+  const SOURCE_IDS=['rs','s8','ol','spin'];
+  const SOURCE_LABEL={rs:'ReceiveSMS',s8:'SMS8',ol:'SMS-OL',spin:'SpinVerify'};
+  const state = {
+    countries:[], country:null, countryMap:new Map(), numbers:[], sourceNums:{}, selected:null,
+    messages:[], seen:new Set(), crowdCache:new Map(), msgMem:new Map(),
+    smsTimer:null, numTimer:null, smsBusy:false,
+    countryToken:0, msgToken:0
+  };
+  const $ = id => document.getElementById(id);
+  const parserOf = n => SOURCES[(n&&n.source)||'rs'];
+
+  /* ============ 本地缓存（只缓存国家/号码，短信不落地） ============ */
+  const LS={
+    get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(_){ return null; } },
+    set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_){} }
+  };
+  const NUM_CACHE='sms_num_cache_v4', COUNTRY_CACHE='sms_country_cache_v3', LAST_C='sms_last_country';
+  function readNumCache(cc){ const all=LS.get(NUM_CACHE)||{}; return all[cc]||null; }
+  function writeNumCache(cc,numbers){
+    if(!cc||!numbers||!numbers.length) return;
+    const all=LS.get(NUM_CACHE)||{};
+    all[cc]={ts:Date.now(),numbers};
+    const keys=Object.keys(all);
+    if(keys.length>30){ keys.sort((a,b)=>all[a].ts-all[b].ts).slice(0,keys.length-30).forEach(k=>delete all[k]); }
+    LS.set(NUM_CACHE,all);
+  }
+  function fmtCacheAge(ts){
+    if(!ts) return '';
+    const m=Math.floor((Date.now()-ts)/60000);
+    if(m<1) return '刚刚';
+    if(m<60) return m+' 分钟前';
+    return Math.floor(m/60)+' 小时前';
+  }
+
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function wait(ms){return new Promise(r=>setTimeout(r,ms));}
+  function setSync(mode,text){
+    $('syncDot').className='dot'+(mode==='live'?' live':mode==='work'?' work':mode==='err'?' err':'');
+    $('syncText').textContent=text;
+  }
+  function setChannel(text,ok){
+    const el=$('channel');
+    el.textContent=text;
+    el.style.color = ok===false ? 'var(--busy)' : ok===true ? 'var(--ok)' : 'var(--sub)';
+  }
+  function relTime(ts){
+    if(!ts) return '';
+    const d=Date.now()/1000-ts;
+    if(d<0) return '刚刚';
+    if(d<60) return '刚刚';
+    if(d<3600) return Math.floor(d/60)+' 分钟前';
+    if(d<86400) return Math.floor(d/3600)+' 小时前';
+    return Math.floor(d/86400)+' 天前';
+  }
+  function clockTime(ts){
+    if(!ts) return '';
+    const d=new Date(ts*1000), p=n=>String(n).padStart(2,'0');
+    return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function formatNumber(d){
+    if(/^1\d{10}$/.test(d)) return '+1 ('+d.slice(1,4)+') '+d.slice(4,7)+'-'+d.slice(7);
+    return '+'+d;
+  }
+  function extractCode(body){
+    if(!body) return '';
+    let m=body.match(/(?:verification|security|login|confirm|otp|pin|code|c[oó]digo|password|验证码|校验码|动态码|确认码)[^\d]{0,30}(\d{4,8})/i);
+    if(!m) m=body.match(/(\d{4,8})[^\d]{0,45}(?:verification|code|c[oó]digo|otp|confirm)/i);
+    if(!m) m=body.match(/(?:^|[^\d])(\d{4,8})(?:[^\d]|$)/);
+    return m?m[1]:'';
+  }
+  const BRAND_RULES=[
+    [/whatsapp/i,'WhatsApp'],[/telegram/i,'Telegram'],[/facebook|meta/i,'Facebook'],
+    [/instagram/i,'Instagram'],[/twitter|\bx\b/i,'X'],[/tiktok/i,'TikTok'],
+    [/google|gmail|youtube|gojek/i,'Google/Gojek'],[/microsoft|outlook|azure/i,'Microsoft'],
+    [/apple|icloud/i,'Apple'],[/amazon|aws/i,'Amazon'],[/discord/i,'Discord'],
+    [/uber/i,'Uber'],[/netflix/i,'Netflix'],[/binance|okx|bybit|coinbase/i,'加密平台'],
+    [/tinder/i,'Tinder'],[/\bline\b/i,'LINE'],[/viber/i,'Viber'],[/wechat|微信|wecom/i,'微信/企业微信'],
+    [/didi|滴滴/i,'滴滴'],[/rumble/i,'Rumble'],[/moddroid/i,'Moddroid'],[/shopee/i,'Shopee'],
+    [/lazada/i,'Lazada'],[/grab/i,'Grab'],[/tradeup/i,'TradeUP']
+  ];
+  function brandOf(from,body){
+    const f=(from||'').trim();
+    const b=body||'';
+    // 中文/常见签名 [品牌] 【品牌】
+    const sig=b.match(/[【\[]([^\]】]{2,20})[】\]]/);
+    if(sig && !/^\d+$/.test(sig[1])) return sig[1].trim();
+    const generic=/^(unknown|sender|n\/a|短信|sms|message|信息|未知)$/i;
+    const isPhone=/^\+?\d[\d\s-]{5,}$/.test(f);
+    if(f && !isPhone && !generic.test(f)) return f;
+    for(const [re,name] of BRAND_RULES){ if(re.test(b)) return name; }
+    if(f && !generic.test(f)) return f;
+    return isPhone?('发送方 '+f):'未知来源';
+  }
+  function crowdOf(msgs){
+    if(!msgs || !msgs.length) return {level:'unknown',m10:0,m60:0,total:0};
+    const now=Date.now()/1000; let m10=0,m60=0,known=0;
+    for(const m of msgs){ if(!m.time) continue; known++; const d=now-m.time; if(d<=600)m10++; if(d<=3600)m60++; }
+    let level='idle';
+    if(known===0) level='unknown';
+    else if(m10>=5) level='busy'; else if(m10>=2) level='normal';
+    return {level,m10,m60,total:msgs.length};
+  }
+  const CROWD_TEXT={idle:'空闲',normal:'一般',busy:'繁忙',unknown:'拥挤度未知'};
+  function crowdBadgeHTML(c){
+    const lv=c?c.level:'unknown';
+    const tip=c&&c.total?`近10分钟 ${c.m10} 条，近1小时 ${c.m60} 条，本页 ${c.total} 条`:'打开号码后按短信时间统计';
+    return `<span class="badge ${lv}" title="${esc(tip)}"><i class="ld"></i><span>${CROWD_TEXT[lv]}</span></span>`;
+  }
+
+  /* ============ 网络：优先本机 server.py，其次公共代理 ============ */
+  let localBase = null;
+  let localRetryAt = 0;
+  function fetchTimeout(url, ms, opts){
+    const ctrl=new AbortController();
+    const t=setTimeout(()=>ctrl.abort(),ms);
+    return fetch(url,Object.assign({signal:ctrl.signal},opts||{})).finally(()=>clearTimeout(t));
+  }
+  async function detectLocal(){
+    if(location.hostname==='127.0.0.1' || location.hostname==='localhost'){
+      localBase=''; setChannel('本地同步服务（同源）',true); return;
+    }
+    if(localBase && localBase!==false){ setChannel('本地同步服务已连接',true); return; }
+    if(localBase===false && Date.now()<localRetryAt){ setChannel('公共转发通道（较慢）',false); return; }
+    try{
+      const r=await fetchTimeout('http://127.0.0.1:8765/api/health',1500);
+      if(r.ok){ localBase='http://127.0.0.1:8765'; setChannel('本地同步服务已连接',true); }
+      else throw new Error();
+    }catch(_){
+      localBase=false; localRetryAt=Date.now()+30000;
+      setChannel('公共转发通道（较慢，建议启动桌面本地版）',false);
+    }
+  }
+  async function viaLocal(target){
+    const base = localBase==='' ? '' : (localBase||'');
+    const r=await fetchTimeout(base+'/api/fetch?url='+encodeURIComponent(target),9000);
+    const ct=r.headers.get('content-type')||'';
+    const text=await r.text();
+    if(!r.ok){
+      let msg='HTTP '+r.status;
+      try{ const j=JSON.parse(text); if(j.error) msg=j.error; }catch(_){}
+      throw new Error(msg);
+    }
+    if(ct.includes('application/json')){
+      try{ const j=JSON.parse(text); if(j.error) throw new Error(j.error); }catch(e){ if(e.message) throw e; }
+    }
+    if(!text || text.length<400) throw new Error('返回内容过短');
+    return text;
+  }
+  function proxyOne(ep){
+    return fetchTimeout(ep,8000).then(r=>{
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.text();
+    }).then(t=>{
+      if(t && t.length>400 && !/^error code: 5\d\d/i.test(t.trim().slice(0,40))) return t;
+      throw new Error('bad payload');
+    });
+  }
+  async function viaPublic(target){
+    const enc=encodeURIComponent(target);
+    const endpoints=[
+      `https://api.codetabs.com/v1/proxy?quest=${enc}`,
+      `https://api.allorigins.win/raw?url=${enc}`
+    ];
+    // 两个公共通道并发竞速，谁先成功用谁，不再串行干等
+    return Promise.any(endpoints.map(proxyOne));
+  }
+  async function fetchText(target){
+    await detectLocal();
+    if(localBase!==false){
+      try{ return await viaLocal(target); }
+      catch(e){ if(/只允许|白名单|403/.test(e.message)) throw e; }
+    }
+    return viaPublic(target);
+  }
+
+  /* ============ 渲染 ============ */
+  function renderCountries(filter){
+    const kw=(filter||'').trim().toLowerCase();
+    const list=state.countries.filter(c=>!kw||c.id.toLowerCase().includes(kw)||(c.zh||'').toLowerCase().includes(kw)||(c.en||'').toLowerCase().includes(kw)||(c.cc||'').toLowerCase().includes(kw));
+    $('countryCount').textContent=state.countries.length?`${state.countries.length} 个`:'';
+    if(!list.length){ $('countryList').innerHTML=`<div class="empty"><div class="et">没有匹配的国家/地区</div></div>`; return; }
+    $('countryList').innerHTML=list.map(c=>{
+      const name=c.zh||c.en||c.id;
+      const sub=c.zh&&c.en?c.en:'';
+      return `<button class="country ${state.country===c.id?'active':''}" data-id="${esc(c.id)}">
+        <span class="cc">${esc(c.cc||'??')}</span>
+        <span class="cn"><div class="zh">${esc(name)}</div>${sub?`<div class="en">${esc(sub)}</div>`:''}</span>
+        <span class="arrow">›</span></button>`;
+    }).join('');
+    $('countryList').querySelectorAll('.country').forEach(b=>b.onclick=()=>selectCountry(b.dataset.id));
+  }
+
+  function renderNumbers(){
+    const box=$('numberList');
+    $('aiPick').disabled=!state.country;
+    if(!state.country){
+      box.innerHTML=`<div class="empty"><div class="et">先在左边选择一个国家/地区</div></div>`; return;
+    }
+    if(!state.numbers.length){
+      box.innerHTML=`<div class="loading"><div class="big-spin"></div>正在同步号码…</div>`; return;
+    }
+    $('numberCount').textContent=`${state.numbers.length} 个`;
+    box.innerHTML=state.numbers.map(n=>`
+      <div class="num-card ${state.selected&&state.selected.url===n.url?'active':''}" data-url="${esc(n.url)}">
+        <div class="num-line1">
+          <span class="num mono">${esc(formatNumber(n.digits))}</span>
+          ${crowdBadgeHTML(state.crowdCache.get(n.url))}
+        </div>
+        <div class="num-meta"><span class="badge unknown" style="padding:1px 7px">${esc(SOURCE_LABEL[n.source]||'公开')}</span><span>${n.meta?esc(n.meta):'官网在线'}</span></div>
+        <div class="num-actions">
+          <button class="btn sm" data-act="open" data-url="${esc(n.url)}">查看短信</button>
+          <button class="btn sm" data-act="copy" data-digits="${esc(n.digits)}">复制号码</button>
+          <a class="btn sm" href="${esc(n.url)}" target="_blank" rel="noopener">官网 ↗</a>
+        </div>
+      </div>`).join('');
+    box.querySelectorAll('.num-card').forEach(card=>{
+      card.addEventListener('click',e=>{ if(e.target.closest('button,a'))return; selectNumber(card.dataset.url); });
+    });
+    box.querySelectorAll('[data-act="open"]').forEach(b=>b.onclick=()=>selectNumber(b.dataset.url));
+    box.querySelectorAll('[data-act="copy"]').forEach(b=>b.onclick=e=>{
+      e.stopPropagation(); copyText('+'+b.dataset.digits,b);
+    });
+  }
+
+  function blockHTML(s){
+    return `<div class="block-box">
+      <div class="et" style="font-weight:600;color:var(--text)">${esc(s.blockTitle||'该平台暂不支持自动同步')}</div>
+      <div class="ed" style="margin:8px auto 0;max-width:300px">${esc(s.blockDesc||'')}</div>
+      <div class="btns"><a class="btn primary sm" href="${esc(s.home)}" target="_blank" rel="noopener">在官网打开 ↗</a></div>
+    </div>`;
+  }
+
+  async function copyText(text,btn){
+    try{ await navigator.clipboard.writeText(text); }
+    catch(_){ const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove(); }
+    if(btn){ const o=btn.textContent;btn.textContent='已复制';setTimeout(()=>btn.textContent=o,1200); }
+  }
+
+  function findCountry(id){ return state.countries.find(c=>c.id===id); }
+
+  /* ============ 平台 / 国家 / 号码加载 ============ */
+  function mergeCountries(bySource){
+    const map=new Map();
+    for(const sid of SOURCE_IDS){
+      for(const c of (bySource[sid]||[])){
+        const key=(c.cc||c.id||'').toUpperCase();
+        if(!key) continue;
+        if(!map.has(key)) map.set(key,{id:key,cc:c.cc||key,zh:c.zh||'',en:c.en||'',by:{}});
+        const agg=map.get(key);
+        agg.by[sid]=c;
+        if(!agg.zh&&c.zh) agg.zh=c.zh;
+        if(!agg.en&&c.en) agg.en=c.en;
+      }
+    }
+    map.forEach((agg,key)=>{ if(CC_ZH[key]) agg.zh=CC_ZH[key]; });
+    return [...map.values()].sort((a,b)=>(a.zh||a.id).localeCompare(b.zh||b.id,'zh'));
+  }
+  async function fetchCountries(sid){
+    const s=SOURCES[sid];
+    try{
+      if(s.countriesUrl()==null) return s.parseCountries();
+      const html=await fetchText(s.countriesUrl());
+      return s.parseCountries(new DOMParser().parseFromString(html,'text/html'));
+    }catch(_){ return []; }
+  }
+  function paintCachedCountries(){
+    const cached=LS.get(COUNTRY_CACHE);
+    if(Array.isArray(cached)&&cached.length){
+      state.countries=cached;
+      state.countryMap=new Map(cached.map(c=>[c.id,c]));
+      renderCountries($('countrySearch').value);
+      return true;
+    }
+    return false;
+  }
+  async function loadCountries(){
+    if(!paintCachedCountries()) renderCountries($('countrySearch').value);
+    const pairs=await Promise.all(SOURCE_IDS.map(async sid=>[sid,await fetchCountries(sid)]));
+    const by={}; pairs.forEach(([sid,list])=>by[sid]=list);
+    const merged=mergeCountries(by);
+    if(merged.length){
+      state.countries=merged;
+      state.countryMap=new Map(merged.map(c=>[c.id,c]));
+      LS.set(COUNTRY_CACHE,merged);
+      renderCountries($('countrySearch').value);
+    }
+  }
+  function mergeSourceNums(sid,nums){
+    state.sourceNums[sid]=nums;
+    const all=[]; const seen=new Set();
+    for(const s of SOURCE_IDS){
+      for(const n of (state.sourceNums[s]||[])){
+        if(!seen.has(n.url)){ seen.add(n.url); all.push(n); }
+      }
+    }
+    state.numbers=all;
+  }
+  async function refreshOneSource(sid,c,token){
+    try{
+      const nums=await fetchNumbersFor(sid,c);
+      if(token!==state.countryToken||state.country!==c.id) return -2;
+      mergeSourceNums(sid,nums);
+      renderNumbers();
+      if(state.numbers.length) writeNumCache(c.id,state.numbers);
+      return nums.length;
+    }catch(_){ return -1; }
+  }
+  function backfillRs(c,token){
+    const rc=c.by.rs; if(!rc) return;
+    (async()=>{
+      try{
+        const first=await fetchText(SOURCES.rs.countryUrl(rc,1));
+        const maxPage=SOURCES.rs.parseNumbers(new DOMParser().parseFromString(first,'text/html'),rc).maxPage||1;
+        for(let p=2;p<=Math.min(maxPage,5);p++){
+          if(token!==state.countryToken) return;
+          await wait(350);
+          try{
+            const h=await fetchText(SOURCES.rs.countryUrl(rc,p));
+            if(token!==state.countryToken) return;
+            const more=SOURCES.rs.parseNumbers(new DOMParser().parseFromString(h,'text/html'),rc).numbers;
+            more.forEach(n=>n.source='rs');
+            const exist=new Set((state.sourceNums.rs||[]).map(n=>n.url));
+            const added=more.filter(n=>!exist.has(n.url));
+            if(added.length){
+              mergeSourceNums('rs',[...(state.sourceNums.rs||[]),...added]);
+              renderNumbers(); writeNumCache(c.id,state.numbers);
+            }
+          }catch(_){ break; }
+        }
+      }catch(_){}
+    })();
+  }
+  async function fetchNumbersFor(sid,c){
+    const s=SOURCES[sid];
+    const html=await fetchText(s.countryUrl(c,1));
+    const {numbers}=s.parseNumbers(new DOMParser().parseFromString(html,'text/html'),c);
+    numbers.forEach(n=>{ n.source=sid; });
+    return numbers;
+  }
+
+  function showNumberError(id,c){
+    const official=Object.values(c.by||{})[0];
+    setSync('err','号码同步失败');
+    const hotBtn = id!=='US' ? '<button class="btn sm" id="tryUS">换美国号码</button>' : '';
+    $('numberList').innerHTML=`<div class="err-box">
+      ${localBase===false
+        ? `公共通道不稳定。最快的办法：双击桌面 <b>启动.bat</b>（黑窗口保持不关），再点重试；或直接看上次缓存。`
+        : `暂时没抓到该国号码：小国可能本身没有在线号码，也可能是官网限速。可重试，或换美国、英国、中国香港等热门地区。`}
+      <div class="btns">
+        <button class="btn sm primary" id="retryNum">重试</button>
+        ${hotBtn}
+        <a class="btn sm" href="${esc(official?official.url:'#')}" target="_blank" rel="noopener">打开官网</a>
+      </div></div>`;
+    $('retryNum').onclick=()=>selectCountry(id);
+    const tu=$('tryUS'); if(tu) tu.onclick=()=>selectCountry('US');
+  }
+
+  async function selectCountry(id){
+    const token=++state.countryToken;
+    const c=findCountry(id);
+    if(!c) return;
+    LS.set(LAST_C,id);
+    state.country=id; state.sourceNums={}; state.numbers=[]; state.selected=null;
+    state.messages=[]; state.seen.clear(); state.crowdCache.clear();
+    clearInterval(state.smsTimer); state.smsTimer=null; clearInterval(state.numTimer);
+    $('numberCount').textContent='';
+    $('smsHead').style.display='none';
+    $('smsList').innerHTML=`<div class="empty"><div class="et">选择号码后在这里看公开短信</div></div>`;
+    renderCountries($('countrySearch').value);
+
+    // 1) 缓存秒开：上次号码立刻上屏，再静默更新
+    const cached=readNumCache(id);
+    if(cached&&Array.isArray(cached.numbers)&&cached.numbers.length){
+      cached.numbers.forEach(n=>{ const s=n.source||'rs'; (state.sourceNums[s]=state.sourceNums[s]||[]).push(n); });
+      state.numbers=cached.numbers;
+      renderNumbers();
+      setSync('work','正在后台更新号码');
+      $('numberFoot').textContent='显示 '+fmtCacheAge(cached.ts)+' 的号码，正在刷新…';
+    }else{
+      $('numberFoot').textContent='正在聚合，哪个平台先通就先显示…';
+      renderNumbers();
+      setSync('work','正在聚合号码');
+    }
+
+    // 2) 各源独立请求、先返回先渲染，互不等待
+    const sids=SOURCE_IDS.filter(sid=>c.by[sid]);
+    let done=0, fail=0;
+    sids.forEach(sid=>{
+      refreshOneSource(sid,c.by[sid],token).then(code=>{
+        if(token!==state.countryToken) return;
+        done++;
+        if(code===-1) fail++;
+        if(done<sids.length){
+          if(state.numbers.length) $('numberFoot').textContent=`已到 ${state.numbers.length} 个，其余平台继续…`;
+          return;
+        }
+        if(state.numbers.length){
+          setSync('live','已聚合 '+state.numbers.length+' 个号码 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
+          $('numberFoot').textContent=fail?'部分平台暂时失败，60 秒自动重试':'约 60 秒自动刷新，也可点右上角刷新';
+          writeNumCache(id,state.numbers);
+          backfillRs(c,token);
+        }else if(cached&&cached.numbers.length){
+          $('numberFoot').textContent='刷新失败，仍显示上次号码，稍后自动重试';
+          setSync('err','暂时刷新失败，显示缓存');
+        }else{
+          showNumberError(id,c);
+        }
+      });
+    });
+
+    restartNumTimer();
+  }
+
+  function restartNumTimer(){
+    clearInterval(state.numTimer);
+    state.numTimer=setInterval(()=>{
+      if(document.visibilityState!=='visible'||!state.country) return;
+      const c=findCountry(state.country); if(!c) return;
+      const token=state.countryToken;
+      SOURCE_IDS.filter(sid=>c.by[sid]).forEach(sid=>refreshOneSource(sid,c.by[sid],token));
+    },60000);
+  }
+
+  /* ============ 短信 ============ */
+  async function selectNumber(url){
+    const token=++state.msgToken;
+    const n=state.numbers.find(x=>x.url===url);
+    if(!n) return;
+    state.selected=n; state.messages=[]; state.seen.clear();
+    renderNumbers();
+    $('smsHead').style.display='block';
+    $('smsNumber').textContent=formatNumber(n.digits);
+    $('smsOfficial').href=n.url;
+    $('smsCrowd').className='badge unknown';
+    $('smsCrowd').innerHTML='<i class="ld"></i><span>检测中</span>';
+    const mem=state.msgMem.get(url);
+    if(mem&&Date.now()-mem.ts<30000&&Array.isArray(mem.msgs)){
+      state.messages=mem.msgs; mem.msgs.forEach(m=>state.seen.add(m.key));
+      const crowd=crowdOf(mem.msgs);
+      state.crowdCache.set(url,crowd);
+      updateSmsHead(crowd,mem.msgs.length);
+      renderAllMessages(mem.msgs);
+      loadMessages(false,token);
+    }else{
+      $('smsStat').textContent='正在加载…';
+      $('smsList').innerHTML=`<div class="loading"><div class="big-spin"></div>正在读取短信…</div>`;
+      await loadMessages(true,token);
+    }
+    clearInterval(state.smsTimer);
+    state.smsTimer=setInterval(()=>{ if(document.visibilityState==='visible') loadMessages(false,token); },15000);
+  }
+
+  async function loadMessages(initial,token){
+    if(!state.selected||state.smsBusy) return;
+    state.smsBusy=true;
+    try{
+      const html=await fetchText(state.selected.url);
+      if(token!==state.msgToken) return;
+      const msgs=parserOf(state.selected).parseMessages(new DOMParser().parseFromString(html,'text/html'));
+      state.msgMem.set(state.selected.url,{ts:Date.now(),msgs});
+      const crowd=crowdOf(msgs);
+      state.crowdCache.set(state.selected.url,crowd);
+      updateSmsHead(crowd,msgs.length);
+      renderNumbers();
+      if(initial){
+        state.messages=msgs; msgs.forEach(m=>state.seen.add(m.key));
+        renderAllMessages(msgs);
+      }else{
+        const fresh=msgs.filter(m=>!state.seen.has(m.key)).sort((a,b)=>a.time-b.time);
+        msgs.forEach(m=>state.seen.add(m.key));
+        state.messages=msgs;
+        if(fresh.length) enqueueFresh(fresh);
+        else if(!msgs.length && state.messages.length===0) renderAllMessages([]);
+      }
+      setSync('live','短信已同步 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
+    }catch(e){
+      if(token!==state.msgToken) return;
+      $('smsStat').textContent='同步失败，会自动重试';
+      if(initial&&!state.messages.length){
+        $('smsList').innerHTML=`<div class="err-box">
+          <div>短信读取失败，可重试或在官网查看。${localBase===false?'若一直失败，请双击桌面「启动.bat」使用本地服务。':''}</div>
+          <div class="btns">
+            <button class="btn sm primary" id="retrySms">重试</button>
+            <a class="btn sm" href="${esc(state.selected.url)}" target="_blank" rel="noopener">打开官网</a>
+          </div></div>`;
+        $('retrySms').onclick=()=>loadMessages(true,token);
+      }
+    }finally{ state.smsBusy=false; }
+  }
+
+  function updateSmsHead(c,t){
+    const el=$('smsCrowd');
+    el.className='badge '+c.level;
+    el.innerHTML=`<i class="ld"></i><span>${CROWD_TEXT[c.level]}</span>`;
+    el.title=`近10分钟 ${c.m10} 条 · 近1小时 ${c.m60} 条 · 本页 ${t} 条（按公开短信时间估算，非官方排队数）`;
+    $('smsStat').textContent=`本页 ${t} 条 · 近10分钟 ${c.m10} 条`;
+  }
+
+  function messageCard(m,isNew){
+    const div=document.createElement('div');
+    div.className='sms-card'+(isNew?' pending':'');
+    const initial=(m.from||'?').trim()[0]||'?';
+    div.innerHTML=`
+      <div class="sms-top">
+        <span class="avatar">${esc(initial.toUpperCase())}</span>
+        <span class="from">${esc(m.from)}</span>
+        ${isNew?'<span class="new-flag">新</span>':''}
+        <span class="time" title="${esc(clockTime(m.time))}">${esc(relTime(m.time))}</span>
+      </div>
+      ${isNew
+        ? `<div class="queue-tip"><span class="spinner"></span>排队接收中，等待展开验证码…</div><div class="code-skeleton"></div>`
+        : codeBlock(m)}
+      ${(!isNew&&m.body)?`<div class="sms-body">${esc(m.body)}</div>`:''}`;
+    if(!isNew){ const c=div.querySelector('.code'); if(c)c.onclick=()=>copyText(m.code,c); }
+    return div;
+  }
+  function codeBlock(m){
+    if(m.code) return `<div class="code-row">
+      <span class="code mono" title="点击复制">${esc(m.code)}</span>
+      <span class="code-label">识别到的验证码（点击复制）</span></div>`;
+    return `<div class="code-row"><span class="code-label">未识别出数字验证码，请看下方原文</span></div>`;
+  }
+  function renderAllMessages(msgs){
+    const box=$('smsList');
+    if(!msgs.length){ box.innerHTML=`<div class="empty"><div class="et">这个号码暂时没有公开短信</div></div>`; return; }
+    box.innerHTML='';
+    msgs.forEach(m=>box.appendChild(messageCard(m,false)));
+  }
+
+  const queue=[]; let draining=false;
+  function enqueueFresh(items){ queue.push(...items); $('smsNewFlag').style.display='inline-block'; drainQueue(); }
+  async function drainQueue(){
+    if(draining) return; draining=true;
+    const box=$('smsList');
+    if(box.querySelector('.empty,.loading,.err-box')) box.innerHTML='';
+    while(queue.length){
+      const m=queue.shift();
+      const card=messageCard(m,true);
+      box.prepend(card);
+      await wait(850+Math.random()*650);
+      card.classList.remove('pending');
+      const tip=card.querySelector('.queue-tip'); if(tip) tip.remove();
+      const sk=card.querySelector('.code-skeleton');
+      if(sk){ sk.outerHTML=codeBlock(m); const c=card.querySelector('.code'); if(c)c.onclick=()=>copyText(m.code,c); }
+      if(m.body){ const bd=document.createElement('div'); bd.className='sms-body'; bd.textContent=m.body; card.appendChild(bd); }
+    }
+    $('smsNewFlag').style.display='none';
+    draining=false;
+  }
+
+  /* ============ AI 选号（抽样 3 个，按真实短信速率） ============ */
+  async function aiPick(){
+    if(!state.country||!state.numbers.length) return;
+    const btn=$('aiPick'); btn.disabled=true;
+    const hint=$('aiHint');
+    const sample=state.numbers.slice(0,Math.min(3,state.numbers.length));
+    hint.textContent=`比较 0/${sample.length} 个号码…`;
+    const results=[]; let done=0, idx=0;
+    async function worker(){
+      while(idx<sample.length){
+        const n=sample[idx++];
+        try{
+          const html=await fetchText(n.url);
+          const c=crowdOf(parserOf(n).parseMessages(new DOMParser().parseFromString(html,'text/html')));
+          state.crowdCache.set(n.url,c);
+          results.push({n,c});
+        }catch(_){ results.push({n,c:{level:'unknown',m10:99,m60:99,total:0,failed:true}}); }
+        done++; hint.textContent=`比较 ${done}/${sample.length} 个号码…`;
+      }
+    }
+    await Promise.all([worker(),worker()]);
+    results.sort((a,b)=>{
+      if(!!a.c.failed!==!!b.c.failed) return a.c.failed?1:-1;
+      const al=a.c.total>0?0:1, bl=b.c.total>0?0:1;
+      if(al!==bl) return al-bl;
+      return (a.c.m10*100+a.c.m60)-(b.c.m10*100+b.c.m60);
+    });
+    btn.disabled=false;
+    const best=results[0];
+    if(best){
+      hint.textContent=best.c.failed?'检测受限，已选第一个':`已选相对空闲号（近10分钟 ${best.c.m10} 条）`;
+      renderNumbers();
+      selectNumber(best.n.url);
+    }
+  }
+
+  /* ============ 事件 ============ */
+  function resetPanes(){
+    state.countries=[]; state.country=null; state.numbers=[]; state.selected=null;
+    state.messages=[]; state.seen.clear(); state.crowdCache.clear();
+    clearInterval(state.smsTimer); clearInterval(state.numTimer);
+    state.countryToken++; state.msgToken++;
+    $('countrySearch').value='';
+    $('countryCount').textContent=''; $('numberCount').textContent='';
+    $('smsHead').style.display='none';
+    $('smsList').innerHTML=`<div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <div class="et">选择号码后在这里看公开短信</div>
+      <div class="ed">新短信先显示品牌，稍等片刻展开验证码。</div></div>`;
+  }
+
+  $('countrySearch').addEventListener('input',e=>renderCountries(e.target.value));
+  $('aiPick').addEventListener('click',aiPick);
+  $('smsRefresh').addEventListener('click',()=>loadMessages(false,state.msgToken));
+  $('refreshAll').addEventListener('click',async()=>{
+    await loadCountries();
+    if(state.country) selectCountry(state.country);
+  });
+  $('warnClose').addEventListener('click',()=>{ $('warnbar').style.display='none'; try{sessionStorage.setItem('smsWarnClosed','1');}catch(_){} });
+  try{ if(sessionStorage.getItem('smsWarnClosed')==='1') $('warnbar').style.display='none'; }catch(_){}
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible'&&state.selected) loadMessages(false,state.msgToken);
+  });
+
+  (async function init(){
+    await detectLocal();
+    paintCachedCountries();
+    const last=LS.get(LAST_C);
+    if(last&&findCountry(last)){
+      selectCountry(last);
+    }else{
+      setSync('work','正在加载国家列表');
+    }
+    loadCountries().then(()=>{
+      if(!state.country){
+        const l=LS.get(LAST_C);
+        if(l&&findCountry(l)) selectCountry(l);
+        else setSync('live','请选择国家');
+      }
+    });
+  })();
+})();
+</script>
+</body>
+</html>
